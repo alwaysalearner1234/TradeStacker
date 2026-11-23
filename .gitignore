@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+/dist/
+/*.local
+
+# Forge CLI
+.forge/
+.env
+
+# Images
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.svg
+*.webp
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Atlassian Forge
+.atlassian/

@@ -1,0 +1,101 @@
+{
+  "sampleJiraIssues": [
+    {
+      "key": "TS-001",
+      "summary": "Zone A - Framing - East Wing",
+      "status": "In Progress",
+      "assignee": "Crew Alpha",
+      "labels": ["zone:A", "trade:Framing"],
+      "duedate": "2025-12-15",
+      "customfield_10001": "2025-12-01",  // start date
+      "customfield_10002": "2025-12-10"   // end date
+    },
+    {
+      "key": "TS-002",
+      "summary": "Zone A - Electrical Rough-In - East Wing",
+      "status": "Pending",
+      "assignee": "Crew Beta",
+      "labels": ["zone:A", "trade:Electrical"],
+      "duedate": "2025-12-20",
+      "customfield_10001": "2025-12-10",  // start date
+      "customfield_10002": "2025-12-18"
+    },
+    {
+      "key": "TS-003",
+      "summary": "Zone A - Drywall - East Wing",
+      "status": "Pending",
+      "assignee": "Crew Gamma",
+      "labels": ["zone:A", "trade:Drywall"],
+      "duedate": "2025-12-30",
+      "customfield_10001": "2025-12-20",  // start date
+      "customfield_10002": "2025-12-28"
+    },
+    {
+      "key": "TS-004",
+      "summary": "Zone B - Framing - West Wing",
+      "status": "In Progress",
+      "assignee": "Crew Alpha",
+      "labels": ["zone:B", "trade:Framing"],
+      "duedate": "2025-12-15",
+      "customfield_10001": "2025-12-01",
+      "customfield_10002": "2025-12-15"
+    },
+    {
+      "key": "TS-005",
+      "summary": "Zone B - Electrical Rough-In - West Wing",
+      "status": "Pending",
+      "assignee": "Crew Beta",
+      "labels": ["zone:B", "trade:Electrical"],
+      "duedate": "2025-12-22",
+      "customfield_10001": "2025-12-15",  // Conflict: starts before TS-004 finishes
+      "customfield_10002": "2025-12-22"
+    },
+    {
+      "key": "TS-006",
+      "summary": "Zone B - Drywall - West Wing",
+      "status": "Pending",
+      "assignee": "Crew Gamma",
+      "labels": ["zone:B", "trade:Drywall"],
+      "duedate": "2025-12-30",
+      "customfield_10001": "2025-12-22",
+      "customfield_10002": "2025-12-30"
+    },
+    {
+      "key": "TS-007",
+      "summary": "Zone C - Interior Painting - Main Building",
+      "status": "Pending",
+      "assignee": "Crew Delta",
+      "labels": ["zone:C", "trade:Painting"],
+      "duedate": "2026-01-15",
+      "customfield_10001": "2026-01-05",
+      "customfield_10002": "2026-01-15"
+    },
+    {
+      "key": "TS-008",
+      "summary": "Zone A - Interior Painting - East Wing",
+      "status": "Pending",
+      "assignee": "Crew Delta",
+      "labels": ["zone:A", "trade:Painting"],
+      "duedate": "2025-12-31",
+      "customfield_10001": "2025-12-28",  // Conflict: Painting starts before Drywall done
+      "customfield_10002": "2026-01-02"
+    }
+  ],
+
+  "confluenceZoneSpecs": [
+    {
+      "zone": "Zone A",
+      "mandatoryTradeSequence": ["Framing", "Electrical Rough-In", "Drywall", "Interior Painting"]
+    },
+    {
+      "zone": "Zone B",
+      "mandatoryTradeSequence": ["Framing", "Electrical Rough-In", "Drywall", "Interior Painting"]
+    },
+    {
+      "zone": "Zone C",
+      "mandatoryTradeSequence": ["Framing", "Electrical Rough-In", "Drywall", "Interior Painting"]
+    }
+  ],
+
+  "sampleConfluencePageHtml": "<!-- Site Zone Prerequisites - Auto generated for TradeStacker -->\n<table>\n  <thead>\n    <tr>\n      <th>Zone</th>\n      <th>Mandatory Trade Sequence</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>Zone A</td>\n      <td>Framing -> Electrical Rough-In -> Drywall -> Interior Painting</td>\n    </tr>\n    <tr>\n      <td>Zone B</td>\n      <td>Framing -> Electrical Rough-In -> Drywall -> Interior Painting</td>\n    </tr>\n    <tr>\n      <td>Zone C</td>\n      <td>Framing -> Electrical Rough-In -> Drywall -> Interior Painting</td>\n    </tr>\n  </tbody>\n</table>"
+}
