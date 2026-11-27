@@ -1,27 +1,31 @@
 /**
- * Forge Custom UI Resolver Entry Point
+ * Forge Resolver Entry Point
  * TradeStacker Codegeist 2026
  *
- * This module exports resolver functions that the Custom UI (embedded in Jira)
- * can call via @forge/bridge invoke. These provide the data backbone for the
- * interactive dashboard: KPI cards, zone-matrix tables, and Rovo conflict panels.
+ * This module exports resolver handler functions that the Custom UI
+ * calls via @forge/bridge invoke(). These provide the data backbone
+ * for the interactive dashboard: KPI cards, zone-matrix tables, and
+ * Rovo conflict panels.
+ *
+ * Also exports top-level handler functions for Rovo Agent actions.
  */
 
-const { invoke } = require('@forge/bridge');
+const Resolver = require('@forge/resolver');
 const atlassianService = require('./atlassianService');
 const conflictEngine = require('./conflictEngine');
 const graphService = require('./graphService');
+const { analyzeSiteConflicts, applySafeReschedule } = require('./rovoActions');
+
+const resolver = new Resolver();
+
+// ─── Custom UI Resolver Functions ────────────────────────────────────────────
 
 /**
  * Get context data for the TradeStacker dashboard.
  * Populates KPI cards, zone-matrix table, and initial collision summary.
- *
- * @param {Object} args - Resolver arguments (optional)
- * @param {String} args.projectKey - Jira project key (defaults to 'TS')
- * @returns {Object} Context data for dashboard rendering
  */
-async function getContextData(args = {}) {
-  const projectKey = args.projectKey || 'TS';
+resolver.define('getContextData', async ({ payload }) => {
+  const projectKey = (payload && payload.projectKey) || 'TS';
 
   try {
     // 1. Fetch Jira issues
@@ -43,7 +47,7 @@ async function getContextData(args = {}) {
     const collisionSummary = computeCollisionSummary(graph);
 
     // 7. Build Teamwork Graph context for UI inspection
-    const contextGraph = await graphService.getContextGraph({ projectKey });
+    const contextGraph = graphService.buildContextGraph(jiraIssues, zoneSpecs);
 
     return {
       success: true,
@@ -52,7 +56,12 @@ async function getContextData(args = {}) {
       zoneMatrix,
       collisionSummary,
       zoneSpecs,
-      contextGraph,
+      contextGraph: {
+        nodeCount: contextGraph.nodeCount,
+        edgeCount: contextGraph.edgeCount,
+        nodes: contextGraph.nodes,
+        edges: contextGraph.edges
+      },
       lastRefreshed: new Date().toISOString(),
       hasSeedData: jiraIssues.length > 0 ? 'loaded' : 'none'
     };
@@ -61,7 +70,7 @@ async function getContextData(args = {}) {
     return {
       success: false,
       error: error.message,
-      projectKey: args.projectKey || 'TS',
+      projectKey,
       kpis: {
         activeZones: 0,
         scheduledWorkOrders: 0,
@@ -76,7 +85,70 @@ async function getContextData(args = {}) {
       }
     };
   }
-}
+});
+
+/**
+ * Analyze conflicts via Rovo panel invoke.
+ */
+resolver.define('analyzeConflicts', async ({ payload }) => {
+  return analyzeSiteConflicts(payload || {});
+});
+
+/**
+ * Resolve a single conflict issue from the dashboard.
+ */
+resolver.define('resolveConflict', async ({ payload }) => {
+  const issueKey = payload && payload.issueKey;
+  if (!issueKey) {
+    return { success: false, error: 'issueKey is required' };
+  }
+  return conflictEngine.resolveConflict(issueKey);
+});
+
+/**
+ * Load demo seed data into Jira and Confluence.
+ */
+resolver.define('loadDemoSeedData', async () => {
+  return atlassianService.loadDemoSeedData();
+});
+
+/**
+ * Get context graph for inspection.
+ */
+resolver.define('getContextGraph', async ({ payload }) => {
+  return graphService.getContextGraph(payload || {});
+});
+
+// ─── Top-level Forge Function Handlers ───────────────────────────────────────
+// These are referenced by manifest.yml function keys.
+
+/**
+ * Main resolver handler for the Custom UI bridge.
+ */
+exports.handler = resolver.getDefinitions();
+
+/**
+ * Rovo Action: analyze-site-conflicts
+ */
+exports.analyzeConflictsHandler = async ({ payload, context }) => {
+  return analyzeSiteConflicts(payload || {});
+};
+
+/**
+ * Rovo Action: apply-safe-reschedule
+ */
+exports.rescheduleIssueHandler = async ({ payload, context }) => {
+  return applySafeReschedule(payload || {});
+};
+
+/**
+ * Resolver: get context graph
+ */
+exports.contextGraphHandler = async ({ payload, context }) => {
+  return graphService.getContextGraph(payload || {});
+};
+
+// ─── Helper Functions ────────────────────────────────────────────────────────
 
 /**
  * Compute KPI values from Jira issues and conflict graph.
@@ -88,9 +160,16 @@ function computeKpis(jiraIssues, graph) {
       .map(i => i.labels.find(l => l.startsWith('zone:')).replace('zone:', ''))
   ).size;
 
-  const scheduledWorkOrders = jiraIssues.filter(i => i.status !== 'Done' && i.status !== 'Closed').length;
+  const scheduledWorkOrders = jiraIssues.filter(
+    i => i.status !== 'Done' && i.status !== 'Closed'
+  ).length;
 
-  const detectedCollisions = graph.totalCascadeDelay > 0 ? graph.zoneCollisionReports ? Object.values(graph.zoneCollisionReports).flat().length : 0 : 0;
+  let detectedCollisions = 0;
+  if (graph.zoneCollisionReports) {
+    for (const collisions of Object.values(graph.zoneCollisionReports)) {
+      detectedCollisions += collisions.length;
+    }
+  }
 
   const projectedCascadeDelay = {
     days: graph.totalCascadeDelay,
@@ -110,9 +189,9 @@ function computeKpis(jiraIssues, graph) {
  * Displays: Jira Key, Trade Crew, Zone, Window, Prerequisite, Status badge.
  */
 function buildZoneMatrix(jiraIssues, graph, zoneSpecs) {
-  const zoneMap = new Map(); // zoneName -> [issue, ...]
+  const zoneMap = new Map();
   jiraIssues.forEach(issue => {
-    const zoneLabels = issue.labels.filter(l => l.startsWith('zone:'));
+    const zoneLabels = (issue.labels || []).filter(l => l.startsWith('zone:'));
     if (zoneLabels.length > 0) {
       const zoneName = zoneLabels[0].replace('zone:', '');
       if (!zoneMap.has(zoneName)) {
@@ -125,34 +204,33 @@ function buildZoneMatrix(jiraIssues, graph, zoneSpecs) {
   const rows = [];
 
   zoneMap.forEach((issues, zoneName) => {
-    // Sort by start date
-    const sorted = [...issues].sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
+    const sorted = [...issues].sort(
+      (a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime()
+    );
 
-    // Get zone spec for prerequisite info
     const zoneSpec = zoneSpecs.find(s => s.zone === zoneName) || {};
     const mandatorySequence = zoneSpec.mandatoryTradeSequence || [];
 
     sorted.forEach(issue => {
-      const tradeLabels = issue.labels.filter(l => l.startsWith('trade:'));
+      const tradeLabels = (issue.labels || []).filter(l => l.startsWith('trade:'));
       const trade = tradeLabels.length > 0 ? tradeLabels[0].replace('trade:', '') : 'Unknown';
 
-      // Determine prerequisite for this issue
       let prerequisite = '—';
       let prerequisiteStatus = 'On Track';
 
-      // Check if this trade has prerequisites in the mandated sequence
       const tradeSeqIndex = mandatorySequence.indexOf(trade);
-      if (tradeSeqIndex > 0 && tradeSeqIndex !== -1) {
+      if (tradeSeqIndex > 0) {
         const prerequisiteTrade = mandatorySequence[tradeSeqIndex - 1];
-        const prereqIssues = zoneMap.get(zoneName).filter(i =>
-          i.labels.some(l => l.startsWith('trade:') && l.replace('trade:', '') === prerequisiteTrade)
+        const prereqIssues = (zoneMap.get(zoneName) || []).filter(i =>
+          (i.labels || []).some(
+            l => l.startsWith('trade:') && l.replace('trade:', '') === prerequisiteTrade
+          )
         );
 
         if (prereqIssues.length > 0) {
           const prereqIssue = prereqIssues[0];
           prerequisite = `${prereqIssue.key}: ${prereqIssue.summary}`;
 
-          // Check status: At Risk if prerequisite is Pending and overlap exists
           if (prereqIssue.status !== 'Done' && prereqIssue.status !== 'Completed') {
             prerequisiteStatus = 'At Risk';
           } else {
@@ -161,24 +239,23 @@ function buildZoneMatrix(jiraIssues, graph, zoneSpecs) {
         }
       }
 
-      // Determine collision status
       let statusBadge = 'On Track';
       let statusColor = 'green';
 
-      // Check if this issue has a collision
-      const hasCollision = graph.zoneCollisionReports[zoneName] &&
-        graph.zoneCollisionReports[zoneName].some(c =>
+      const zoneCollisions = graph.zoneCollisionReports[zoneName] || [];
+      const hasCollision = zoneCollisions.some(
+        c =>
           c.issueKey === issue.key ||
           c.issueKeyA === issue.key ||
           c.issueKeyB === issue.key
-        );
+      );
 
       if (hasCollision) {
-        // Check severity
-        const collision = graph.zoneCollisionReports[zoneName].find(c =>
-          c.issueKey === issue.key ||
-          c.issueKeyA === issue.key ||
-          c.issueKeyB === issue.key
+        const collision = zoneCollisions.find(
+          c =>
+            c.issueKey === issue.key ||
+            c.issueKeyA === issue.key ||
+            c.issueKeyB === issue.key
         );
 
         if (collision && collision.severity === 'critical') {
@@ -194,9 +271,6 @@ function buildZoneMatrix(jiraIssues, graph, zoneSpecs) {
       } else if (prerequisiteStatus === 'At Risk') {
         statusBadge = 'At Risk';
         statusColor = 'orange';
-      } else {
-        statusBadge = 'On Track';
-        statusColor = 'green';
       }
 
       rows.push({
@@ -204,9 +278,9 @@ function buildZoneMatrix(jiraIssues, graph, zoneSpecs) {
         summary: issue.summary,
         tradeCrew: issue.assignee || 'Unassigned',
         zone: zoneName,
-        windowStart: formatDateShort(new Date(issue.startDate)),
-        windowEnd: formatDateShort(new Date(issue.endDate)),
-        window: `${formatDateShort(new Date(issue.startDate))} - ${formatDateShort(new Date(issue.endDate))}`,
+        windowStart: formatDateShort(issue.startDate),
+        windowEnd: formatDateShort(issue.endDate),
+        window: `${formatDateShort(issue.startDate)} – ${formatDateShort(issue.endDate)}`,
         prerequisite,
         prerequisiteStatus,
         statusBadge,
@@ -218,7 +292,6 @@ function buildZoneMatrix(jiraIssues, graph, zoneSpecs) {
     });
   });
 
-  // Sort by zone, then by start date
   rows.sort((a, b) => {
     const zoneCompare = a.zone.localeCompare(b.zone);
     if (zoneCompare !== 0) return zoneCompare;
@@ -234,11 +307,14 @@ function buildZoneMatrix(jiraIssues, graph, zoneSpecs) {
 function computeCollisionSummary(graph) {
   let totalCollisions = 0;
   let criticalCollisions = 0;
-  let zonesAffected = new Set();
+  const zonesAffected = new Set();
 
-  for (const [zoneName, zoneCollisions] of Object.entries(graph.zoneCollisionReports)) {
-    zonesAffected.add(zoneName);
-
+  for (const [zoneName, zoneCollisions] of Object.entries(
+    graph.zoneCollisionReports || {}
+  )) {
+    if (zoneCollisions.length > 0) {
+      zonesAffected.add(zoneName);
+    }
     zoneCollisions.forEach(collision => {
       totalCollisions++;
       if (collision.severity === 'critical') {
@@ -257,17 +333,7 @@ function computeCollisionSummary(graph) {
 }
 
 /**
- * Format date as MMM D, YYYY for display.
- */
-function formatDate(dateStr) {
-  if (!dateStr) return '—';
-  const date = new Date(dateStr);
-  const options = { year: 'numeric', month: 'short', day: 'numeric' };
-  return date.toLocaleDateString(undefined, options);
-}
-
-/**
- * Format date as YYYY-MM-DD (short string).
+ * Format date as YYYY-MM-DD.
  */
 function formatDateShort(dateStr) {
   if (!dateStr) return '—';
@@ -277,27 +343,3 @@ function formatDateShort(dateStr) {
   const dd = String(date.getDate()).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}`;
 }
-
-/**
- * Invoke helper for bridge communication.
- * Calls a Forge module function by name.
- */
-async function invokeBridge(functionName, args = {}) {
-  try {
-    const result = await invoke(functionName, args);
-    return { success: true, result };
-  } catch (error) {
-    console.error(`Bridge invoke error for ${functionName}:`, error);
-    return { success: false, error: error.message };
-  }
-}
-
-module.exports = {
-  getContextData,
-  computeKpis,
-  buildZoneMatrix,
-  computeCollisionSummary,
-  formatDate,
-  formatDateShort,
-  invokeBridge
-};

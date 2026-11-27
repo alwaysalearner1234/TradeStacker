@@ -1,47 +1,48 @@
 /**
  * Atlassian Service - Jira & Confluence REST API fetchers/updaters
  * TradeStacker Codegeist 2026
+ *
+ * Uses @forge/api (server-side) for all Jira and Confluence REST calls.
  */
 
-const { invoke } = require('@forge/bridge');
+const api = require('@forge/api');
 const { storage } = require('@forge/storage');
+
+// ─── Jira ────────────────────────────────────────────────────────────────────
 
 /**
  * Query issues from a target Jira project.
  * Default project key: TS (TradeStacker)
- * Extracts: key, summary, status, assignee, labels (zone:<name>, trade:<name>),
- *   duedate, and custom/start date fields.
  */
 async function requestJira(projectKey = 'TS') {
   try {
-    const jiraIssues = await invoke('forge.jira.listIssues', {
-      projectKey,
-      maxResults: 100,
-      fields: [
-        'key',
-        'summary',
-        'status.name',
-        'assignee.displayName',
-        'assignee.accountId',
-        'labels',
-        'duedate',
-        'customfield_10001', // Start date (custom)
-        'customfield_10002', // End date (custom)
-        'created'
-      ]
-    });
+    const response = await api.asApp().requestJira(
+      api.route`/rest/api/3/search?jql=project=${projectKey}&maxResults=100&fields=key,summary,status,assignee,labels,duedate,customfield_10001,customfield_10002,created`,
+      { headers: { Accept: 'application/json' } }
+    );
 
-    return jiraIssues.issues.map(issue => ({
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(`Jira API ${response.status}: ${text}`);
+    }
+
+    const data = await response.json();
+
+    return (data.issues || []).map(issue => ({
       key: issue.key,
       summary: issue.fields.summary,
-      status: issue.fields.status.name,
+      status: issue.fields.status ? issue.fields.status.name : 'Unknown',
       assignee: issue.fields.assignee
         ? `${issue.fields.assignee.displayName} (${issue.fields.assignee.accountId})`
         : 'Unassigned',
       labels: issue.fields.labels || [],
       duedate: issue.fields.duedate,
-      startDate: issue.fields.customfield_10001 || calculateStartDate(issue.fields.created, issue.fields.duedate),
-      endDate: issue.fields.customfield_10002 || calculateEndDateFromDue(issue.fields.duedate),
+      startDate:
+        issue.fields.customfield_10001 ||
+        calculateStartDate(issue.fields.created, issue.fields.duedate),
+      endDate:
+        issue.fields.customfield_10002 ||
+        calculateEndDateFromDue(issue.fields.duedate),
       raw: issue.fields
     }));
   } catch (error) {
@@ -51,13 +52,13 @@ async function requestJira(projectKey = 'TS') {
 }
 
 /**
- * Calculate a reasonable start date from created/due window if start date field is absent.
+ * Calculate a reasonable start date from created/due window if the start date
+ * field is absent.
  */
 function calculateStartDate(created, duedate) {
   if (!created || !duedate) return null;
   const createdDate = new Date(created);
   const dueDate = new Date(duedate);
-  // Start date is typically 70% of the way from created to due
   const diff = dueDate.getTime() - createdDate.getTime();
   const startOffset = Math.max(1, Math.round(diff * 0.3));
   const calculated = new Date(createdDate.getTime() + startOffset);
@@ -69,37 +70,60 @@ function calculateStartDate(created, duedate) {
  */
 function calculateEndDateFromDue(duedate) {
   if (!duedate) return null;
-  const due = new Date(duedate);
-  // Assume 10 working days from start marker (due date as reference)
-  const end = new Date(due);
+  const end = new Date(duedate);
   end.setDate(end.getDate() + 10);
   return end.toISOString().split('T')[0];
 }
 
 /**
  * Update an issue's schedule window and append an audit comment.
- * 
- * @param {string} issueKey - Jira issue key (e.g., "TS-003")
- * @param {string} newStartDate - New start date in YYYY-MM-DD format
- * @param {string} newDueDate - New due date in YYYY-MM-DD format
- * @param {string} commentText - Audit comment explaining the Rovo adjustment
  */
 async function updateIssueWindow(issueKey, newStartDate, newDueDate, commentText) {
   try {
-    // Update the issue dates via Jira API
-    await invoke('forge.jira.updateIssue', {
-      issueKey,
-      fields: {
-        customfield_10001: newStartDate, // Start date
-        customfield_10002: newDueDate     // End date
+    // Update the issue dates
+    const updateResponse = await api.asApp().requestJira(
+      api.route`/rest/api/3/issue/${issueKey}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          fields: {
+            customfield_10001: newStartDate,
+            customfield_10002: newDueDate
+          }
+        })
       }
-    });
+    );
+
+    if (!updateResponse.ok) {
+      const text = await updateResponse.text();
+      throw new Error(`Jira update ${updateResponse.status}: ${text}`);
+    }
 
     // Append audit comment
-    await invoke('forge.jira.addComment', {
-      issueKey,
-      comment: commentText
-    });
+    const commentResponse = await api.asApp().requestJira(
+      api.route`/rest/api/3/issue/${issueKey}/comment`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          body: {
+            type: 'doc',
+            version: 1,
+            content: [
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: commentText }]
+              }
+            ]
+          }
+        })
+      }
+    );
+
+    if (!commentResponse.ok) {
+      console.warn('Failed to add audit comment, but issue was updated');
+    }
 
     return {
       success: true,
@@ -118,52 +142,60 @@ async function updateIssueWindow(issueKey, newStartDate, newDueDate, commentText
   }
 }
 
+// ─── Confluence ──────────────────────────────────────────────────────────────
+
 /**
  * Search for a Confluence page titled "Site Zone Prerequisites".
- * Graceful fallback: returns built-in seed dataset if page not found
- * (enables immediate testing in clean sandboxes).
+ * Falls back to built-in seed dataset if not found.
  */
 async function requestConfluence() {
   try {
-    const pages = await invoke('forge.confluence.search', {
-      title: 'Site Zone Prerequisites',
-      spaceKey: null,
-      limit: 10
-    });
+    const response = await api.asApp().requestConfluence(
+      api.route`/wiki/api/v2/pages?title=Site Zone Prerequisites&limit=10`,
+      { headers: { Accept: 'application/json' } }
+    );
 
-    if (pages && pages.results && pages.results.length > 0) {
-      const page = pages.results[0];
-      const content = await invoke('forge.confluence.getContent', {
-        id: page.id,
-        bodyType: 'storage',
-        view: 'read'
-      });
-
-      return parseZoneSpecsFromConfluence(content);
+    if (!response.ok) {
+      console.warn('Confluence search failed, using fallback');
+      return getFallbackZoneSpecs();
     }
 
-    // Fallback: return built-in seed data if page doesn't exist
-    console.warn('"Site Zone Prerequisites" page not found - using seed data');
+    const data = await response.json();
+
+    if (data.results && data.results.length > 0) {
+      const page = data.results[0];
+      const contentResponse = await api.asApp().requestConfluence(
+        api.route`/wiki/api/v2/pages/${page.id}?body-format=storage`,
+        { headers: { Accept: 'application/json' } }
+      );
+
+      if (contentResponse.ok) {
+        const content = await contentResponse.json();
+        return parseZoneSpecsFromConfluence(content);
+      }
+    }
+
+    console.warn('"Site Zone Prerequisites" page not found — using seed data');
     return getFallbackZoneSpecs();
   } catch (error) {
     console.error('Error fetching Confluence page:', error);
-    // Graceful fallback on error
     return getFallbackZoneSpecs();
   }
 }
 
 /**
- * Parse the HTML/ADF storage table mapping from Confluence page.
- * Maps: Zone | Mandatory Trade Sequence
+ * Parse the HTML storage table from a Confluence page.
  */
 function parseZoneSpecsFromConfluence(content) {
   const specs = [];
-  const html = content.body && content.body.storage
-    ? content.body.storage.value
-    : '';
+  const html =
+    content.body && content.body.storage
+      ? content.body.storage.value
+      : '';
 
-  // Parse HTML table: Zone | Mandatory Trade Sequence
-  const tableRows = html.match(/<tr>\s*<td>([^<]*)<\/td>\s*<td>([^<]*)<\/td>\s*<\/tr>/g);
+  const tableRows = html.match(
+    /<tr>\s*<td>([^<]*)<\/td>\s*<td>([^<]*)<\/td>\s*<\/tr>/g
+  );
 
   if (tableRows) {
     tableRows.forEach(row => {
@@ -173,27 +205,21 @@ function parseZoneSpecsFromConfluence(content) {
       if (zoneMatch && sequenceMatch) {
         const zone = zoneMatch[1].trim();
         const sequenceText = sequenceMatch[1].trim();
-
-        // Parse "Framing -> Electrical Rough-In -> Drywall -> Interior Painting"
         const trades = sequenceText
           .split('->')
           .map(t => t.trim())
           .filter(t => t.length > 0);
 
-        specs.push({
-          zone,
-          mandatoryTradeSequence: trades
-        });
+        specs.push({ zone, mandatoryTradeSequence: trades });
       }
     });
   }
 
-  return specs;
+  return specs.length > 0 ? specs : getFallbackZoneSpecs();
 }
 
 /**
  * Built-in fallback dataset for clean sandboxes.
- * Ensures judges can test immediately without pre-creating Confluence pages.
  */
 function getFallbackZoneSpecs() {
   return [
@@ -212,42 +238,65 @@ function getFallbackZoneSpecs() {
   ];
 }
 
+// ─── Seed Data Loader ────────────────────────────────────────────────────────
+
 /**
  * Load demo seed data into Jira and Confluence.
  * One-click population for evaluators installing the app in empty sites.
  */
 async function loadDemoSeedData() {
   try {
-    // 1. Load sample Jira issues
-    const seedIssues = require('../docs/seed-data.json').sampleJiraIssues;
+    const seedData = require('../docs/seed-data.json');
+    const seedIssues = seedData.sampleJiraIssues;
 
+    // 1. Create sample Jira issues
     for (const issue of seedIssues) {
-      await invoke('forge.jira.createIssue', {
-        projectKey: 'TS',
-        summary: issue.summary,
-        description: `Trade work order: ${issue.summary}`,
-        issuetype: { name: 'Task' },
-        labels: issue.labels,
-        customfield_10001: issue.startDate, // Start date
-        customfield_10002: issue.endDate,   // End date
-        duedate: issue.duedate
-      });
+      const response = await api.asApp().requestJira(
+        api.route`/rest/api/3/issue`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            fields: {
+              project: { key: 'TS' },
+              summary: issue.summary,
+              issuetype: { name: 'Task' },
+              labels: issue.labels,
+              duedate: issue.duedate,
+              customfield_10001: issue.customfield_10001,
+              customfield_10002: issue.customfield_10002
+            }
+          })
+        }
+      );
+
+      if (!response.ok) {
+        console.warn(`Failed to create issue ${issue.key}:`, await response.text());
+      }
     }
 
-    // 2. Load Confluence zone specs
-    const zoneSpecs = require('../docs/seed-data.json').confluenceZoneSpecs;
-    const existingPage = await invoke('forge.confluence.search', {
-      title: 'Site Zone Prerequisites',
-      limit: 1
-    });
+    // 2. Create Confluence zone page if missing
+    const zoneSpecs = seedData.confluenceZoneSpecs;
+    const searchResponse = await api.asApp().requestConfluence(
+      api.route`/wiki/api/v2/pages?title=Site Zone Prerequisites&limit=1`,
+      { headers: { Accept: 'application/json' } }
+    );
 
-    if (!existingPage || !existingPage.results || existingPage.results.length === 0) {
-      await invoke('forge.confluence.createPage', {
-        title: 'Site Zone Prerequisites',
-        spaceKey: 'TS',
-        status: 'current',
-        body: {
-          storage: `<table>
+    const searchData = searchResponse.ok ? await searchResponse.json() : { results: [] };
+
+    if (!searchData.results || searchData.results.length === 0) {
+      // Find a space to create in
+      const spacesResponse = await api.asApp().requestConfluence(
+        api.route`/wiki/api/v2/spaces?limit=1`,
+        { headers: { Accept: 'application/json' } }
+      );
+
+      if (spacesResponse.ok) {
+        const spacesData = await spacesResponse.json();
+        if (spacesData.results && spacesData.results.length > 0) {
+          const spaceId = spacesData.results[0].id;
+
+          const tableHtml = `<table>
   <thead>
     <tr>
       <th>Zone</th>
@@ -255,15 +304,32 @@ async function loadDemoSeedData() {
     </tr>
   </thead>
   <tbody>
-    ${zoneSpecs.map(spec => `
-    <tr>
-      <td>${spec.zone}</td>
-      <td>${spec.mandatoryTradeSequence.map(t => t).join(' -> ')}</td>
-    </tr>`).join('')}
+    ${zoneSpecs
+      .map(
+        spec =>
+          `<tr><td>${spec.zone}</td><td>${spec.mandatoryTradeSequence.join(
+            ' -> '
+          )}</td></tr>`
+      )
+      .join('\n    ')}
   </tbody>
-</table>`
+</table>`;
+
+          await api.asApp().requestConfluence(api.route`/wiki/api/v2/pages`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              spaceId,
+              title: 'Site Zone Prerequisites',
+              status: 'current',
+              body: {
+                representation: 'storage',
+                value: tableHtml
+              }
+            })
+          });
         }
-      });
+      }
     }
 
     return {
@@ -274,10 +340,7 @@ async function loadDemoSeedData() {
     };
   } catch (error) {
     console.error('Error loading demo seed data:', error);
-    return {
-      success: false,
-      error: error.message
-    };
+    return { success: false, error: error.message };
   }
 }
 

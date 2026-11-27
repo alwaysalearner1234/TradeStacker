@@ -2,9 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TradeStacker - AI Construction Schedule Intelligence</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -24,16 +23,14 @@
       --border: #2a2a3a;
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      font-family: 'Inter', sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       background: var(--bg);
       color: var(--fg);
-      margin: 0;
       min-height: 100vh;
+      line-height: 1.5;
     }
 
     .bg-pattern {
@@ -43,653 +40,421 @@
       background-size: 50px 50px;
     }
 
-    .glass-panel {
-      background: var(--card);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
-    }
+    .container { max-width: 1280px; margin: 0 auto; padding: 24px; }
 
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 4px 8px;
-      border-radius: 12px;
-      font-size: 11px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+    /* ── Header ── */
+    .header {
+      display: flex; flex-wrap: wrap;
+      justify-content: space-between; align-items: center;
+      margin-bottom: 24px; gap: 16px;
     }
+    .header h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+    .header p  { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .header-actions { display: flex; gap: 8px; }
 
-    .badge-on-track {
-      background: rgba(0, 212, 170, 0.2);
-      color: var(--accent);
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border-radius: 8px;
+      font-size: 13px; font-weight: 500;
+      cursor: pointer; border: none; transition: all .15s;
     }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .btn-primary { background: var(--accent); color: var(--bg); }
+    .btn-primary:hover:not(:disabled) { box-shadow: 0 4px 14px rgba(0,212,170,.35); transform: translateY(-1px); }
+    .btn-secondary { background: transparent; color: var(--fg); border: 1px solid var(--border); }
+    .btn-secondary:hover:not(:disabled) { background: var(--card); }
+    .btn-danger { background: var(--error-dim); color: var(--error); border: 1px solid var(--error); }
 
-    .badge-at-risk {
-      background: rgba(248, 150, 30, 0.2);
-      color: var(--warning);
-    }
-
-    .badge-collision {
-      background: rgba(239, 68, 68, 0.2);
-      color: var(--error);
-    }
-
+    /* ── KPI Cards ── */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
     .kpi-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px;
-      text-align: center;
-      transition: all 0.2s ease;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 20px; text-align: center; transition: border-color .15s;
     }
+    .kpi-card:hover { border-color: var(--accent); }
+    .kpi-value { font-size: 32px; font-weight: 700; color: var(--accent); }
+    .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
 
-    .kpi-card:hover {
-      border-color: var(--accent);
+    /* ── Glass Panel ── */
+    .glass-panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      overflow: hidden; margin-bottom: 24px;
     }
+    .panel-header { padding: 16px 20px; border-bottom: 1px solid var(--border); font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 
-    .kpi-value {
-      font-size: 28px;
-      font-weight: 700;
-      color: var(--accent);
-      margin-bottom: 4px;
+    /* ── Zone Matrix Table ── */
+    .zone-table { width: 100%; border-collapse: collapse; }
+    .zone-table th {
+      text-align: left; padding: 10px 16px;
+      font-size: 11px; color: var(--muted); text-transform: uppercase;
+      letter-spacing: .5px; border-bottom: 1px solid var(--border);
     }
-
-    .kpi-label {
-      font-size: 12px;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 1px;
+    .zone-table td {
+      padding: 10px 16px; border-bottom: 1px solid var(--border);
+      font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    .zone-table tr { transition: background .12s; cursor: pointer; }
+    .zone-table tbody tr:hover { background: rgba(0,212,170,.04); }
+    .zone-table tr.collision-row { background: rgba(239,68,68,.08); }
+    .zone-table tr.at-risk-row   { background: rgba(248,150,30,.05); }
+    .zone-table a { color: var(--accent); text-decoration: none; }
+    .zone-table a:hover { text-decoration: underline; }
 
-    .table-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
+    /* ── Status Badges ── */
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 6px;
+      font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px;
     }
+    .badge-green  { background: rgba(0,212,170,.18); color: var(--accent); }
+    .badge-orange { background: rgba(248,150,30,.18); color: var(--warning); }
+    .badge-red    { background: rgba(239,68,68,.18); color: var(--error); }
 
-    .table-header {
-      display: grid;
-      grid-template-columns: 1fr 200px 100px 100px 120px 80px;
-      padding: 12px 16px;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .table-row {
-      display: grid;
-      grid-template-columns: 1fr 200px 100px 100px 120px 80px;
-      padding: 10px 16px;
-      border-bottom: 1px solid var(--border);
-      align-items: center;
-      transition: background 0.15s ease;
-    }
-
-    .table-row:hover {
-      background: rgba(0, 212, 170, 0.03);
-    }
-
-    .table-row.collision {
-      background: rgba(239, 68, 68, 0.1);
-    }
-
-    .table-row.at-risk {
-      background: rgba(248, 150, 30, 0.05);
-    }
-
-    .table-cell {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .status-badge-small {
-      padding: 2px 6px;
-      font-size: 10px;
-      border-radius: 6px;
-    }
-
-    .badge-small-on-track {
-      background: rgba(0, 212, 170, 0.15);
-      color: var(--accent);
-      border: 1px solid var(--accent);
-    }
-
-    .badge-small-at-risk {
-      background: rgba(248, 150, 30, 0.15);
-      color: var(--warning);
-      border: 1px solid var(--warning);
-    }
-
-    .badge-small-collision {
-      background: rgba(239, 68, 68, 0.15);
-      color: var(--error);
-      border: 1px solid var(--error);
-    }
-
-    .btn-primary {
-      background: var(--accent);
-      color: var(--bg);
-      border: none;
-      padding: 8px 16px;
-      border-radius: 8px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: transform 0.1s, box-shadow 0.1s;
-    }
-
-    .btn-primary:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(0, 212, 170, 0.3);
-    }
-
-    .btn-primary:active {
-      transform: translateY(0);
-    }
-
-    .btn-secondary {
-      background: transparent;
-      color: var(--fg);
-      border: 1px solid var(--border);
-      padding: 8px 16px;
-      border-radius: 8px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-
-    .btn-secondary:hover {
-      background: var(--card);
-    }
-
-    .btn-danger {
-      background: rgba(239, 68, 68, 0.15);
-      color: var(--error);
-      border: 1px solid var(--error);
-      padding: 8px 16px;
-      border-radius: 8px;
-      font-weight: 500;
-      cursor: pointer;
-    }
-
-    .collapse-trigger {
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .collapse-trigger:hover {
-      text-decoration: underline;
-    }
-
-    .conflict-panel {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-    }
-
+    /* ── Conflict Panel ── */
+    .conflict-panel { padding: 20px; }
     .conflict-panel h4 {
-      font-size: 14px;
-      font-weight: 600;
-      margin-top: 0;
-      margin-bottom: 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--border);
+      font-size: 15px; font-weight: 600; margin-bottom: 12px;
+      padding-bottom: 8px; border-bottom: 1px solid var(--border);
+    }
+    .collision-card {
+      border-left: 3px solid var(--error); padding: 10px 14px;
+      margin-bottom: 10px; background: var(--bg-subtle); border-radius: 0 8px 8px 0;
+    }
+    .collision-card.high { border-left-color: var(--warning); }
+    .collision-card p { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .collision-card strong { color: var(--fg); }
+
+    .panel-footer {
+      display: flex; justify-content: flex-end; gap: 8px;
+      padding-top: 16px; border-top: 1px solid var(--border);
     }
 
+    /* ── Graph Path ── */
     .graph-path {
-      background: var(--bg-subtle);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px;
-      margin-top: 12px;
-      font-size: 12px;
-      color: var(--muted);
-      white-space: pre-wrap;
+      background: var(--bg-subtle); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px; margin-top: 12px;
+      font-size: 12px; color: var(--muted); white-space: pre-wrap;
     }
 
-    .loading-spinner {
-      width: 20px;
-      height: 20px;
-      border: 2px solid var(--border);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
+    /* ── Spinner ── */
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2px solid var(--border); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin .8s linear infinite;
     }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
+    .no-data { color: var(--muted); padding: 40px; text-align: center; font-size: 14px; }
 
-    .no-data {
-      color: var(--muted);
-      padding: 40px;
-      text-align: center;
-    }
-
-    /* Reduced motion */
     @media (prefers-reduced-motion: reduce) {
-      * {
-        animation-duration: 0s !important;
-        transition-duration: 0s !important;
-      }
+      * { animation-duration: 0s !important; transition-duration: 0s !important; }
     }
   </style>
 </head>
-<body class="bg-pattern min-h-screen p-4 md:p-8">
-  
-  <!-- Header -->
-  <header class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-    <div>
-      <h1 class="text-2xl md:text-3xl font-bold tracking-tight">TradeStacker</h1>
-      <p class="text-sm text-muted mt-1">AI Construction Schedule & Conflict Impact Intelligence</p>
-    </div>
-    <div class="flex items-center gap-3">
-      <button id="loadSeedDataBtn" class="btn-secondary text-sm">Load Demo Seed Data</button>
-      <button id="refreshBtn" class="btn-primary text-sm">Refresh Data</button>
-    </div>
-  </header>
+<body class="bg-pattern">
+  <div class="container">
 
-  <!-- KPI Cards -->
-  <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-    <div id="kpi-activeZones" class="kpi-card">
-      <div class="kpi-value" id="kpi-activeZonesVal">0</div>
-      <div class="kpi-label">Active Zones</div>
-    </div>
-    <div id="kpi-workOrders" class="kpi-card">
-      <div class="kpi-value" id="kpi-workOrdersVal">0</div>
-      <div class="kpi-label">Scheduled Work Orders</div>
-    </div>
-    <div id="kpi-collisions" class="kpi-card">
-      <div class="kpi-value" id="kpi-collisionsVal">0</div>
-      <div class="kpi-label">Detected Collisions</div>
-    </div>
-    <div id="kpi-cascadeDelay" class="kpi-card">
-      <div class="kpi-value" id="kpi-cascadeDelayVal">0 Days</div>
-      <div class="kpi-label">Projected Cascade Delay</div>
-    </div>
-  </div>
+    <!-- Header -->
+    <header class="header">
+      <div>
+        <h1>TradeStacker</h1>
+        <p>AI Construction Schedule &amp; Conflict Impact Intelligence</p>
+      </div>
+      <div class="header-actions">
+        <button id="loadSeedDataBtn" class="btn btn-secondary">Load Demo Seed Data</button>
+        <button id="refreshBtn" class="btn btn-primary">Refresh Data</button>
+      </div>
+    </header>
 
-  <!-- Zone Matrix Table -->
-  <div class="glass-panel mb-6">
-    <div class="p-6 border-b border-border">
-      <h2 class="text-lg font-semibold flex items-center gap-2">
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-value" id="kpi-zones">—</div>
+        <div class="kpi-label">Active Zones</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-value" id="kpi-orders">—</div>
+        <div class="kpi-label">Scheduled Work Orders</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-value" id="kpi-collisions">—</div>
+        <div class="kpi-label">Detected Collisions</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-value" id="kpi-delay">—</div>
+        <div class="kpi-label">Projected Cascade Delay</div>
+      </div>
+    </div>
+
+    <!-- Zone Matrix Table -->
+    <div class="glass-panel">
+      <div class="panel-header">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
           <line x1="16" y1="2" x2="16" y2="6"></line>
           <line x1="8" y1="2" x2="8" y2="6"></line>
           <line x1="3" y1="10" x2="21" y2="10"></line>
         </svg>
-        Schedule & Zone Matrix
-      </h2>
-    </div>
-    <div class="overflow-x-auto">
-      <table>
-        <thead>
-          <tr class="table-header">
-            <th>Jira Key</th>
-            <th>Trade Crew</th>
-            <th>Zone</th>
-            <th>Window</th>
-            <th>Prerequisite</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="zoneTableBody">
-          <!-- Dynamically populated -->
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- Rovo Conflict Impact Panel -->
-  <div id="conflictPanel" class="glass-panel hidden" style="display: none;">
-    <div class="conflict-panel">
-      <h4 id="panelTitle">Rovo Conflict Impact Analysis</h4>
-      <div id="panelContent" class="space-y-4">
-        <!-- Content populated by Rovo actions -->
+        Schedule &amp; Zone Matrix
       </div>
-      <div id="panelFooter" class="pt-4 border-t border-border flex justify-end gap-2">
-        <button id="applyRovoFixBtn" class="btn-danger text-sm">Apply Rovo Fix</button>
-        <button id="closePanelBtn" class="btn-secondary text-sm">Close</button>
+      <div style="overflow-x:auto;">
+        <table class="zone-table">
+          <thead>
+            <tr>
+              <th>Jira Key</th>
+              <th>Trade Crew</th>
+              <th>Zone</th>
+              <th>Window</th>
+              <th>Prerequisite</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="zoneTableBody">
+            <!-- Dynamically populated -->
+          </tbody>
+        </table>
       </div>
     </div>
-  </div>
 
-  <!-- Bridge script for Forge Custom UI -->
+    <!-- Rovo Conflict Impact Panel -->
+    <div id="conflictPanel" class="glass-panel" style="display:none;">
+      <div class="conflict-panel">
+        <h4 id="panelTitle">Rovo Conflict Impact Analysis</h4>
+        <div id="panelContent"><!-- populated dynamically --></div>
+        <div class="panel-footer">
+          <button id="applyRovoFixBtn" class="btn btn-danger" disabled>Apply Rovo Fix</button>
+          <button id="closePanelBtn" class="btn btn-secondary">Close</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- .container -->
+
+  <!-- @forge/bridge is injected automatically by the Forge Custom UI runtime -->
   <script>
-    // @forge/bridge initialization
-    Forge.toggleNavMenuButtonVisibility(true);
+    /* ───── State ───── */
+    let dashboardData = null;
 
-    // State
-    let currentIssueKey = null;
-    let allIssues = [];
-    let zoneSpecs = [];
-    let collisionGraph = null;
+    /* ───── Bootstrap ───── */
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('loadSeedDataBtn').addEventListener('click', loadSeedData);
+      document.getElementById('refreshBtn').addEventListener('click', loadDashboard);
+      document.getElementById('applyRovoFixBtn').addEventListener('click', applyRovoFix);
+      document.getElementById('closePanelBtn').addEventListener('click', closePanel);
+      document.getElementById('zoneTableBody').addEventListener('click', e => {
+        const row = e.target.closest('tr[data-key]');
+        if (row) showIssueDetails(row.dataset.key);
+      });
 
-    // Wait for Forge bridge to be ready
-    document.addEventListener('DOMContentLoaded', async () => {
-      initEventListeners();
-      // Initial data load
-      await loadDashboardData();
+      loadDashboard();
     });
 
-    function initEventListeners() {
-      // Load Demo Seed Data button
-      document.getElementById('loadSeedDataBtn').addEventListener('click', loadSeedData);
-
-      // Refresh button
-      document.getElementById('refreshBtn').addEventListener('click', loadDashboardData);
-
-      // Apply Rovo Fix button
-      document.getElementById('applyRovoFixBtn').addEventListener('click', applyRovoFix);
-
-      // Close panel button
-      document.getElementById('closePanelBtn').addEventListener('click', closeConflictPanel);
-
-      // Table row clicks for more details
-      document.getElementById('zoneTableBody').addEventListener('click', (e) => {
-        const row = e.target.closest('.table-row');
-        if (row) {
-          const key = row.dataset.key;
-          showIssueDetails(key);
-        }
-      });
+    /* ───── Bridge helper ───── */
+    async function bridgeInvoke(fn, args) {
+      // @forge/bridge 'invoke' is injected as a global by the Forge Custom UI host
+      return window.invoke
+        ? window.invoke(fn, args || {})
+        : Promise.reject(new Error('Forge bridge not available'));
     }
 
-    // Load demo seed data into Jira/Confluence
+    /* ───── Load dashboard data ───── */
+    async function loadDashboard() {
+      const btn = document.getElementById('refreshBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>';
+
+      try {
+        const result = await bridgeInvoke('getContextData', {});
+        if (result && result.success) {
+          dashboardData = result;
+          renderKpis(result.kpis);
+          renderZoneMatrix(result.zoneMatrix || []);
+          renderConflictPanel(result.collisionSummary || {});
+        } else {
+          showError('Failed to load: ' + (result && result.error ? result.error : 'Unknown error'));
+        }
+      } catch (err) {
+        showError('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Refresh Data';
+      }
+    }
+
+    /* ───── Seed Data ───── */
     async function loadSeedData() {
       const btn = document.getElementById('loadSeedDataBtn');
       btn.disabled = true;
-      btn.innerHTML = '<span class="loading-spinner"></span> Loading...';
+      btn.innerHTML = '<span class="spinner"></span> Loading…';
 
       try {
-        const result = await invoke('forge.customUI.invoke', {
-          functionName: 'loadDemoSeedData',
-          args: {}
-        });
-
+        const result = await bridgeInvoke('loadDemoSeedData', {});
         if (result && result.success) {
-          alert(`Seed data loaded successfully!\n- Jira Issues: ${result.result.jiraIssuesLoaded}\n- Confluence Pages: ${result.result.confluencePagesUpdated}`);
-          loadDashboardData();
+          alert(
+            'Seed data loaded!\n' +
+            '• Jira issues: ' + result.jiraIssuesLoaded + '\n' +
+            '• Confluence pages: ' + result.confluencePagesUpdated
+          );
+          loadDashboard();
         } else {
-          alert('Failed to load seed data: ' + (result && result.error ? result.error : 'Unknown error'));
+          alert('Failed: ' + (result && result.error ? result.error : 'Unknown error'));
         }
-      } catch (error) {
-        alert('Error loading seed data: ' + error.message);
+      } catch (err) {
+        alert('Error: ' + err.message);
       } finally {
         btn.disabled = false;
-        btn.innerText = 'Load Demo Seed Data';
+        btn.textContent = 'Load Demo Seed Data';
       }
     }
 
-    // Load dashboard data from Forge resolvers
-    async function loadDashboardData() {
-      const refreshBtn = document.getElementById('refreshBtn');
-      refreshBtn.disabled = true;
-      refreshBtn.innerHTML = '<span class="loading-spinner"></span>';
-
-      try {
-        const result = await invoke('forge.customUI.invoke', {
-          functionName: 'getContextData',
-          args: {}
-        });
-
-        if (result && result.success && result.result) {
-          renderDashboard(result.result);
-        } else {
-          showError('Failed to load dashboard data: ' + (result && result.error ? result.error : 'Unknown error'));
-        }
-      } catch (error) {
-        showError('Error loading dashboard: ' + error.message);
-      } finally {
-        refreshBtn.disabled = false;
-        refreshBtn.innerText = 'Refresh Data';
-      }
-    }
-
-    // Render the dashboard with KPIs, table, etc.
-    function renderDashboard(data) {
-      if (!data.success) {
-        showError(data.error || 'Unknown error');
-        return;
-      }
-
-      allIssues = data.kpis ? data.zoneMatrix || [] : [];
-      zoneSpecs = data.zoneSpecs || [];
-      collisionGraph = data.contextGraph || {};
-
-      // Render KPI cards
-      renderKpis(data.kpis);
-
-      // Render zone matrix table
-      renderZoneMatrix(data.zoneMatrix || []);
-
-      // Render conflict panel if collisions detected
-      renderConflictPanel(data.collisionSummary || {});
-
-      // Show/hide conflict panel based on collisions
-      const conflictPanel = document.getElementById('conflictPanel');
-      const totalCollisions = data.collisionSummary?.totalCollisions || 0;
-      if (totalCollisions > 0) {
-        conflictPanel.classList.remove('hidden');
-        conflictPanel.style.display = 'block';
-      } else {
-        conflictPanel.classList.add('hidden');
-        conflictPanel.style.display = 'none';
-      }
-    }
-
+    /* ───── KPIs ───── */
     function renderKpis(kpis) {
-      document.getElementById('kpi-activeZonesVal').innerText = kpis.activeZones || 0;
-      document.getElementById('kpi-workOrdersVal').innerText = kpis.scheduledWorkOrders || 0;
-      document.getElementById('kpi-collisionsVal').innerText = kpis.detectedCollisions || 0;
-      document.getElementById('kpi-cascadeDelayVal').innerText = kpis.projectedCascadeDelay.days || 0;
+      document.getElementById('kpi-zones').textContent      = kpis.activeZones      || 0;
+      document.getElementById('kpi-orders').textContent     = kpis.scheduledWorkOrders || 0;
+      document.getElementById('kpi-collisions').textContent = kpis.detectedCollisions || 0;
+      document.getElementById('kpi-delay').textContent      = kpis.projectedCascadeDelay
+        ? kpis.projectedCascadeDelay.label
+        : '0 Days';
     }
 
-    function renderZoneMatrix(matrixRows) {
+    /* ───── Zone Matrix ───── */
+    function renderZoneMatrix(rows) {
       const tbody = document.getElementById('zoneTableBody');
-      if (!matrixRows || matrixRows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-muted">No work orders found</td></tr>';
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="no-data">No work orders found. Click "Load Demo Seed Data" to populate.</td></tr>';
         return;
       }
 
-      tbody.innerHTML = matrixRows.map((row, index) => `
-        <tr class="table-row${row.statusColor ? ` ${row.statusColor}` : ''}" data-key="${row.key}" style="${row.statusColor ? `background: rgba(239, 68, 68, 0.1);` : ''}">
-          <td class="table-cell font-medium"><a href="/browse/${row.key}" target="_blank">${row.key}</a></td>
-          <td class="table-cell">${row.tradeCrew}</td>
-          <td class="table-cell">${row.zone}</td>
-          <td class="table-cell">${row.window}</td>
-          <td class="table-cell">
-            <span title="${row.prerequisite}" class="status-badge-small ${row.prerequisiteStatus === 'Completed' ? 'badge-small-on-track' : 'badge-small-at-risk'}">
-              ${row.prerequisiteStatus}
-            </span>
-          </td>
-          <td class="table-cell">
-            <span class="status-badge ${row.statusBadge.toLowerCase().replace(/ /g, '-').replace('/', '-')}">
-              ${row.statusBadge}
-            </span>
-          </td>
-        </tr>
-      `).join('');
+      tbody.innerHTML = rows.map(r => {
+        const badgeClass =
+          r.statusBadge === 'Collision Detected' ? 'badge-red' :
+          r.statusBadge === 'At Risk'            ? 'badge-orange' :
+                                                   'badge-green';
+        const rowClass =
+          r.statusColor === 'red'    ? 'collision-row' :
+          r.statusColor === 'orange' ? 'at-risk-row'   : '';
 
-      // Add collision highlight
-      if (collisionGraph && collisionGraph.zoneCollisionReports) {
-        // Re-apply collision classes after render
-        document.querySelectorAll('.table-row').forEach(row => {
-          const key = row.dataset.key;
-          if (key) {
-            const issue = allIssues.find(i => i.key === key);
-            if (!issue) return;
-
-            const zone = issue.labels?.find(l => l.startsWith('zone:'))?.replace('zone:', '') || '';
-            const hasCollision = collisionGraph.zoneCollisionReports[zone] &&
-              collisionGraph.zoneCollisionReports[zone].some(c =>
-                c.issueKey === key ||
-                c.issueKeyA === key ||
-                c.issueKeyB === key
-              );
-
-            if (hasCollision) {
-              row.classList.add('collision');
-              row.style.background = 'rgba(239, 68, 68, 0.1)';
-            }
-          }
-        });
-      }
+        const prereqBadgeClass =
+          r.prerequisiteStatus === 'Completed' ? 'badge-green' :
+          r.prerequisiteStatus === 'At Risk'   ? 'badge-orange' :
+                                                 'badge-green';
+        return `
+          <tr class="${rowClass}" data-key="${r.key}">
+            <td><a href="/browse/${r.key}" target="_blank">${r.key}</a></td>
+            <td>${esc(r.tradeCrew)}</td>
+            <td>${esc(r.zone)}</td>
+            <td>${esc(r.window)}</td>
+            <td><span class="badge ${prereqBadgeClass}" title="${esc(r.prerequisite)}">${esc(r.prerequisiteStatus)}</span></td>
+            <td><span class="badge ${badgeClass}">${esc(r.statusBadge)}</span></td>
+          </tr>`;
+      }).join('');
     }
 
-    // Render conflict impact panel
+    /* ───── Conflict Panel ───── */
     function renderConflictPanel(summary) {
-      const panelContent = document.getElementById('panelContent');
-      const panelTitle = document.getElementById('panelTitle');
-      const applyBtn = document.getElementById('applyRovoFixBtn');
+      const panel   = document.getElementById('conflictPanel');
+      const content = document.getElementById('panelContent');
+      const title   = document.getElementById('panelTitle');
+      const fixBtn  = document.getElementById('applyRovoFixBtn');
 
-      if (summary.totalCollisions === 0) {
-        panelContent.innerHTML = `
-          <p class="text-muted">No collisions detected. Schedule is clear.</p>
-        `;
-        applyBtn.disabled = true;
+      if (!summary.totalCollisions) {
+        panel.style.display = 'none';
         return;
       }
 
-      // Build plain-English root cause analysis
-      let rootCauseHtml = `<p><strong>Root Cause Analysis:</strong></p>`;
-      rootCauseHtml += `<p>TradeStacker Conflict Impact Engine has analyzed the project schedule and detected `;
-      rootCauseHtml += `<strong>${summary.totalCollisions}</strong> collision${summary.totalCollisions !== 1 ? 's' : ''}`;
-      rootCauseHtml += ` across ${summary.zonesAffected.length} zone${summary.zonesAffected.length !== 1 ? 's' : ''}.</p>`;
+      panel.style.display = 'block';
+      title.textContent = `Rovo Conflict Impact (${summary.totalCollisions} Collision${summary.totalCollisions !== 1 ? 's' : ''})`;
+      fixBtn.disabled = false;
 
-      // Add detailed collision info
-      let detailsHtml = '';
-      const collisions = (collisionGraph && collisionGraph.zoneCollisionReports) ?
-        Object.values(collisionGraph.zoneCollisionReports).flat() : [];
+      let html = `<p style="margin-bottom:12px">TradeStacker detected <strong>${summary.totalCollisions}</strong> collision${summary.totalCollisions !== 1 ? 's' : ''} across <strong>${(summary.zonesAffected || []).length}</strong> zone${(summary.zonesAffected || []).length !== 1 ? 's' : ''}.</p>`;
 
-      if (collisions.length > 0) {
-        detailsHtml += `<details open>`;
-        detailsHtml += `<summary class="cursor-pointer text-sm text-accent mb-2">Show Collision Details</summary>`;
-        detailsHtml += `<div class="space-y-3 max-h-80 overflow-y-auto">`;
-
-        collisions.slice(0, 5).forEach((collision, i) => {
-          const severityClass = collision.severity === 'critical' ? 'badge-collision' :
-                            collision.severity === 'high' ? 'badge-at-risk' : 'badge-on-track';
-          detailsHtml += `
-            <div style="border-left: 3px solid ${collision.severity === 'critical' ? '#ef4444' : collision.severity === 'high' ? '#f8961e' : '#00d4aa'}">
-              <p class="font-medium text-sm" style="color: ${collision.severity === 'critical' ? '#ef4444' : collision.severity === 'high' ? '#f8961e' : '#00d4aa'}">
-                <strong>${collision.issueSummary}</strong> (${collision.issueKey})
-              </p>
-              <p class="text-xs text-muted mt-1">Zone: ${collision.zone} | Type: ${collision.type.replace(/-/g, ' ')} | Severity: <span class="status-badge ${severityClass}" style="font-size: 10px;">${collision.severity}</span></p>
-              <p class="text-xs text-muted mt-1">${collision.rootCause}</p>
-            </div>
-          `;
-        });
-
-        detailsHtml += `</div></details>`;
+      if (summary.hasCritical) {
+        html += `<p style="color:var(--error);margin-bottom:12px"><strong>${summary.criticalCollisions}</strong> critical — immediate action recommended.</p>`;
       }
 
-      panelContent.innerHTML = rootCauseHtml + detailsHtml;
-      applyBtn.disabled = collisions.length === 0;
-      panelTitle.textContent = `Rovo Conflict Impact (${summary.totalCollisions} Collision${summary.totalCollisions !== 1 ? 's' : ''})`;
+      // Show individual collisions from dashboardData
+      if (dashboardData && dashboardData.contextGraph && dashboardData.contextGraph.nodes) {
+        html += '<p style="font-size:12px;color:var(--muted);margin-bottom:8px">Click a table row for issue details.</p>';
+      }
 
-      // Show panel
-      document.getElementById('conflictPanel').classList.remove('hidden');
-      document.getElementById('conflictPanel').style.display = 'block';
+      content.innerHTML = html;
     }
 
-    // Apply Rovo Fix - reschedule the conflicting issue
+    /* ───── Apply Rovo Fix ───── */
     async function applyRovoFix() {
-      // Find the first critical collision issue key
-      let issueToReschedule = null;
+      if (!dashboardData || !dashboardData.zoneMatrix) return;
 
-      if (collisionGraph && collisionGraph.zoneCollisionReports) {
-        for (const [zoneName, collisions] of Object.entries(collisionGraph.zoneCollisionReports)) {
-          const critical = collisions.find(c => c.severity === 'critical');
-          if (critical) {
-            issueToReschedule = critical.issueKey || critical.issueKeyA || critical.issueKeyB;
-            break;
-          }
-          // Fallback to first high severity
-          const high = collisions.find(c => c.severity === 'high');
-          if (high && !issueToReschedule) {
-            issueToReschedule = high.issueKey || high.issueKeyA || high.issueKeyB;
-          }
-        }
-      }
-
-      if (!issueToReschedule) {
-        alert('No conflicting issue found to reschedule.');
+      // Find the first collision-detected issue
+      const collisionRow = dashboardData.zoneMatrix.find(r => r.statusBadge === 'Collision Detected');
+      if (!collisionRow) {
+        alert('No colliding issue found to reschedule.');
         return;
       }
 
-      // Show loading state
-      applyBtn.disabled = true;
-      applyBtn.innerHTML = '<span class="loading-spinner"></span> Applying...';
+      const fixBtn = document.getElementById('applyRovoFixBtn');
+      fixBtn.disabled = true;
+      fixBtn.innerHTML = '<span class="spinner"></span> Applying…';
 
       try {
-        const result = await invoke('forge.customUI.invoke', {
-          functionName: 'resolveConflict',
-          args: { issueKey: issueToReschedule }
-        });
-
+        const result = await bridgeInvoke('resolveConflict', { issueKey: collisionRow.key });
         if (result && result.success) {
-          // Refresh data and re-render
-          setTimeout(() => {
-            loadDashboardData();
-          }, 1000);
-
-          alert(`Successfully rescheduled ${issueToReschedule}!.\n` +
-            `New window: ${result.result?.recommendedWindow?.start} to ${result.result?.recommendedWindow?.end}\n` +
-            `Cascade delay: ${result.result?.cascadeDelayDays} working days.`);
+          alert(
+            'Rescheduled ' + collisionRow.key + '!\n' +
+            'New window: ' + result.recommendedWindow.start + ' → ' + result.recommendedWindow.end
+          );
+          loadDashboard();
         } else {
-          alert('Failed to reschedule: ' + (result && result.error ? result.error : 'Unknown error'));
+          alert('Failed: ' + (result && result.message || result && result.error || 'Unknown error'));
         }
-      } catch (error) {
-        alert('Error applying Rovo fix: ' + error.message);
+      } catch (err) {
+        alert('Error: ' + err.message);
       } finally {
-        applyBtn.disabled = false;
-        applyBtn.innerText = 'Apply Rovo Fix';
+        fixBtn.disabled = false;
+        fixBtn.textContent = 'Apply Rovo Fix';
       }
     }
 
-    // Close conflict panel
-    function closeConflictPanel() {
-      document.getElementById('conflictPanel').classList.add('hidden');
+    /* ───── Issue Detail Panel ───── */
+    function showIssueDetails(issueKey) {
+      if (!dashboardData) return;
+      const row = (dashboardData.zoneMatrix || []).find(r => r.key === issueKey);
+      if (!row) return;
+
+      const panel   = document.getElementById('conflictPanel');
+      const content = document.getElementById('panelContent');
+      const title   = document.getElementById('panelTitle');
+
+      panel.style.display = 'block';
+      title.textContent = 'Issue Details: ' + row.key;
+
+      content.innerHTML = `
+        <div style="display:grid;gap:6px;font-size:13px;">
+          <p><strong>Summary:</strong> ${esc(row.summary)}</p>
+          <p><strong>Trade Crew:</strong> ${esc(row.tradeCrew)}</p>
+          <p><strong>Zone:</strong> ${esc(row.zone)}</p>
+          <p><strong>Window:</strong> ${esc(row.window)}</p>
+          <p><strong>Prerequisite:</strong> ${esc(row.prerequisite)}</p>
+          <p><strong>Status:</strong> <span class="badge ${
+            row.statusBadge === 'Collision Detected' ? 'badge-red' :
+            row.statusBadge === 'At Risk' ? 'badge-orange' : 'badge-green'
+          }">${esc(row.statusBadge)}</span></p>
+        </div>`;
+    }
+
+    function closePanel() {
       document.getElementById('conflictPanel').style.display = 'none';
     }
 
-    // Show issue details in panel
-    function showIssueDetails(issueKey) {
-      currentIssueKey = issueKey;
-      const issue = allIssues.find(i => i.key === issueKey);
-
-      if (!issue) return;
-
-      const panelContent = document.getElementById('panelContent');
-      panelContent.innerHTML = `
-        <div class="space-y-3">
-          <p class="font-medium">Jira Key: ${issue.key}</p>
-          <p class="font-medium">Summary: ${issue.summary}</p>
-          <p class="text-muted">Status: ${issue.status}</p>
-          <p class="text-muted">Assignee: ${issue.assignee || 'Unassigned'}</p>
-          <p class="text-muted">Zone: ${issue.labels?.find(l => l.startsWith('zone:')?.replace('zone:', '')) || 'Unzoned'}</p>
-          <p class="text-muted">Trade: ${issue.labels?.find(l => l.startsWith('trade:')?.replace('trade:', '')) || 'Unknown'}</p>
-          <p class="text-muted">Window: ${issue.startDate} to ${issue.endDate}</p>
-        </div>
-      `;
-
-      document.getElementById('conflictPanel').classList.remove('hidden');
-      document.getElementById('conflictPanel').style.display = 'block';
-      document.getElementById('panelTitle').textContent = `Issue Details: ${issue.key}`;
+    function showError(msg) {
+      const tbody = document.getElementById('zoneTableBody');
+      tbody.innerHTML = '<tr><td colspan="6" class="no-data" style="color:var(--error)">' + esc(msg) + '</td></tr>';
     }
 
-    // Show error message
-    function showError(message) {
-      alert(message);
+    function esc(s) {
+      if (s == null) return '—';
+      const d = document.createElement('div');
+      d.textContent = String(s);
+      return d.innerHTML;
     }
   </script>
 </body>

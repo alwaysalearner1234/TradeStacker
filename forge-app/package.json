@@ -3,21 +3,19 @@
   "version": "1.0.0",
   "description": "TradeStacker - AI Construction Schedule & Conflict Impact Intelligence for Atlassian Codegeist 2026",
   "private": true,
+  "main": "src/index.js",
   "scripts": {
-    "build": "forge build",
-    "start": "forge start",
-    "test": "forge test"
-  },
-  "engines": {
-    "forge": "^8.0.0"
+    "lint": "forge lint",
+    "deploy": "forge deploy",
+    "install:site": "forge install",
+    "start": "forge tunnel"
   },
   "dependencies": {
-    "@forge/bridge": "^8.0.0",
-    "@forge/api": "^8.0.0",
-    "@forge/ui": "^8.0.0",
-    "@forge/storage": "^8.0.0"
+    "@forge/api": "^4.0.0",
+    "@forge/resolver": "^1.6.0",
+    "@forge/storage": "^1.3.0"
   },
   "devDependencies": {
-    "@forge/types": "^8.0.0"
+    "@forge/lint": "^4.0.0"
   }
 }

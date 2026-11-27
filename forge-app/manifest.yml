@@ -1,97 +1,83 @@
 # TradeStacker - Atlassian Forge Manifest
 # Codegeist 2026 - Build with context. Ship with confidence.
 
-name: tradestacker
-key: tradestacker
-description: AI Construction Schedule & Conflict Impact Intelligence
-visibility:
-  context: [atlassian_user]
-  stripe: null
-authentication:
-  jwt:
-    function: trusted
+app:
+  id: ari:cloud:ecosystem::app/tradestacker
+  name: TradeStacker
+  description: AI Construction Schedule & Conflict Impact Intelligence
 
-scopes:
-  - read:jira-work
-  - write:jira-work
-  - read:confluence-content.summary
-  - read:confluence-content.all
-  - write:confluence-content
-  - storage:app
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:confluence-content.summary
+    - read:confluence-content.all
+    - write:confluence-content
+    - storage:app
 
 modules:
-  # Jira Project Page - main dashboard entry point
-  jira:
-    projectPage:
-      - key: tradestacker_project_page
-        location: forge.jiraProjectPage
-        function: getContextData
-        attributes:
-          name: TradeStacker
-          icon: https://cdn-icons-png.flaticon.com/512/2920/2920395.png
-        url: /dashboard
+  # Custom UI resource (static/dashboard)
+  jira:projectPage:
+    - key: tradestacker-project-page
+      title: TradeStacker
+      resource: dashboard-resource
+      resolver:
+        function: resolver
+      icon: https://cdn-icons-png.flaticon.com/512/2920/2920395.png
 
   # Rovo Agent - TradeStacker Site Coordinator
-  rovo:
-    agent:
-      - key: tradestacker_site_coordinator
-        name: TradeStacker Site Coordinator
-        instructions: |
-          You are the TradeStacker Site Coordinator, an AI assistant for construction schedule management.
-          
-          Your responsibilities:
-          1. Analyze site conflicts across Jira work orders and Confluence zone prerequisites
-          2. Detect prerequisite violations and same-zone crew overlaps
-          3. Calculate cascade delay impacts across dependency chains
-          4. Recommend and apply conflict-free rescheduling
-          5. Provide plain-English root cause analysis with Teamwork Graph traversal paths
-          
-          Always provide structured JSON output with:
-          - collision details (issue keys, zones, dates)
-          - missing prerequisites
-          - cascade delay in working days
-          - affected subcontractors/assignees
-          - recommended conflict-free start/end dates
-          - plain-English root cause summary
-          - Teamwork Graph traversal path
-        
-        actions:
-          - key: analyze_site_conflicts
-            name: Analyze Site Conflicts
-            handler: analyzeConflicts
-            description: Run conflict impact engine across active project
-          
-          - key: apply_safe_reschedule
-            name: Apply Safe Reschedule
-            handler: rescheduleIssue
-            description: Shift issue to conflict-free window with audit comment
+  rovo:agent:
+    - key: tradestacker-site-coordinator
+      name: TradeStacker Site Coordinator
+      prompt: |
+        You are the TradeStacker Site Coordinator, an AI assistant for construction schedule management.
 
-  # Function resolvers for Custom UI
+        Your responsibilities:
+        1. Analyze site conflicts across Jira work orders and Confluence zone prerequisites
+        2. Detect prerequisite violations and same-zone crew overlaps
+        3. Calculate cascade delay impacts across dependency chains
+        4. Recommend and apply conflict-free rescheduling
+        5. Provide plain-English root cause analysis with Teamwork Graph traversal paths
+
+        Always provide structured JSON output with:
+        - collision details (issue keys, zones, dates)
+        - missing prerequisites
+        - cascade delay in working days
+        - affected subcontractors/assignees
+        - recommended conflict-free start/end dates
+        - plain-English root cause summary
+        - Teamwork Graph traversal path
+
+      actions:
+        - key: analyze-site-conflicts
+          function: analyzeConflicts
+          description: Run conflict impact engine across active project
+
+        - key: apply-safe-reschedule
+          function: rescheduleIssue
+          description: Shift issue to conflict-free window with audit comment
+          inputs:
+            issueKey:
+              title: Issue Key
+              type: string
+              required: true
+              description: The Jira issue key to reschedule (e.g. TS-003)
+
+  # Forge function resolvers
   function:
-    - key: getContextData
-      function: src/index.js
+    - key: resolver
+      handler: index.handler
+
     - key: analyzeConflicts
-      function: src/conflictEngine.js
-    - key: getContextGraph
-      function: src/graphService.js
+      handler: index.analyzeConflictsHandler
 
-  # Custom UI Bridge entry
-  bridge:
-    - key: dashboard_bridge
-      function: src/index.js
+    - key: rescheduleIssue
+      handler: index.rescheduleIssueHandler
 
-  # Permissions
-  permission:
-    - key: tradestacker_permission
-      name: TradeStacker Access
-      description: Access to TradeStacker schedule intelligence
-      attributes:
-        - key: tradestacker_access
-          name: TradeStacker Access
-          scopes:
-            - read:jira-work
-            - write:jira-work
-            - read:confluence-content.summary
-            - read:confluence-content.all
-            - write:confluence-content
-            - storage:app
+    - key: contextGraph
+      handler: index.contextGraphHandler
+
+  # Custom UI static resource
+  resources:
+    - key: dashboard-resource
+      path: static/dashboard
