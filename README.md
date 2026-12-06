@@ -2,7 +2,7 @@
 
 **Schedule and delivery risk specialist for construction. Stop crew collisions before they happen.**
 
-Kaya AI Grand Challenge, Track 03 (Vertical Agents). 
+Kaya AI Grand Challenge, Track 03 (Vertical Agents). Repository: https://github.com/alwaysalearner1234/TradeStacker
 
 TradeStacker is a specialist agent that Amber (or any MCP client) can call. It reads a site schedule and per-zone trade sequence rules, then reports:
 
@@ -94,6 +94,10 @@ These are design targets and estimates. They are not benchmark results. They wil
 4. Report the property test count and pass rate.
 
 ## Architecture
+
+![TradeStacker architecture](docs/architecture.png)
+
+The same flow as an editable diagram:
 
 ```mermaid
 flowchart LR
