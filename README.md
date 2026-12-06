@@ -2,7 +2,7 @@
 
 **Schedule and delivery risk specialist for construction. Stop crew collisions before they happen.**
 
-Kaya AI Grand Challenge, Track 03 (Vertical Agents).
+Kaya AI Grand Challenge, Track 03 (Vertical Agents). Repository: https://github.com/alwaysalearner1234/TradeStacker
 
 TradeStacker is a specialist agent that Amber (or any MCP client) can call. It reads a site schedule and per-zone trade sequence rules, then reports:
 
@@ -10,7 +10,16 @@ TradeStacker is a specialist agent that Amber (or any MCP client) can call. It r
 - **Crew overlaps:** two different trades share a zone and dates, unless the rules allow it.
 - **Delivery risks:** an item's expected delivery date is later than the start of the work that needs it.
 - **Cascade delay:** downstream slip in working days (longest path) and the subcontractors affected.
+- **Inspection gates:** a trade starts before a required inspection on its prerequisite has passed.
+- **Minimum gaps and exclusive trades:** rules such as curing time between trades, and trades that need a zone to themselves.
+- **Crew double-booking:** one subcontractor is booked into two zones at once.
+- **Milestone and turnover impact:** zone turnover slip in working days, whether a milestone is hit, and an optional standby cost when you supply daily crew rates.
 - **Reschedule proposals:** the earliest safe window, checked so it adds no new conflict. The agent only proposes. It never writes to an outside system.
+- **Ranked resolution options:** move to another zone, delay the start, expedite the prerequisite, or accept the slip. Each is re-checked for new conflicts and ranked.
+- **What-if simulation:** test a move without changing anything.
+- **Data-health report:** lists records that are missing a zone, trade, dates or subcontractor, so bad data is visible.
+- **Notification drafts:** ready-to-send text for affected subcontractors. The agent never sends it.
+- **Optional:** a three-week look-ahead report with collision hotspots, and AI-assisted rule extraction from plain text where a person confirms each rule.
 
 Every finding has source references, a confidence score from 0 to 1, and a `human_review` flag. Low-confidence findings, records that match no rule, and conflicts with no safe fix are handed to a person instead of guessed at.
 
@@ -36,7 +45,7 @@ Equipment lead times vary by source and market, so treat them as ranges.
 - The core runs no model: $0 per run, works offline, identical output for identical input.
 - Cascade impact is reported in working days with the subcontractors named, not only an overlap flag.
 - Each reschedule proposal is re-checked and returned only if it adds no new conflict.
-- Three MCP tools with published JSON Schemas, so Amber can call it directly.
+- MCP tools with published JSON Schemas, so Amber can call it directly.
 - Every finding has sources, a confidence score and a human-review flag.
 
 ## Existing solutions and gap analysis
@@ -161,7 +170,7 @@ The core is pure functions with no model or network calls. Storage and logging a
 
 1. **Validate.** Inputs are checked against JSON Schemas. A bad record is rejected with its source and field, and the rest still run.
 2. **Build graphs.** Zone rules become one dependency graph per zone. A cycle in the rules is reported and that zone is skipped. Records with an unknown zone or trade are flagged and never given an inferred rule.
-3. **Detect.** The agent finds prerequisite violations, missing prerequisites, same-zone crew overlaps (window edges count as overlapping) and late deliveries.
+3. **Detect.** The agent finds prerequisite violations (including minimum gaps), missing prerequisites, inspection gates not passed, same-zone crew overlaps (window edges count as overlapping), exclusive-trade conflicts, crew double-booking and late deliveries.
 4. **Cascade.** For each conflict, it walks the downstream graph and reports the longest-path slip in working days, the affected parties and the path.
 5. **Propose.** It finds the earliest safe window, shifts downstream work, keeps each duration in working days, and re-checks the result. If no conflict-free option exists, it returns no proposal and a reason.
 6. **Score and explain.** Confidence starts at 1.0 and drops for missing or defaulted fields and unmatched records. Anything below the threshold (default 0.7) is flagged for a person.
@@ -173,6 +182,9 @@ The core is pure functions with no model or network calls. Storage and logging a
 - **Zone rules:** per zone, a trade sequence where each trade lists the trades it `requires`, plus optional `concurrent_allowed` trade pairs.
 - **Delivery items (optional):** `id`, `expected_delivery`, `work_order_id`.
 - **Holidays (optional):** a list of dates excluded from working-day counts.
+- **Inspections (optional):** a work order can carry `inspection_status` (`Pending`, `Passed` or `Failed`) and `inspection_date`. Zone rules can set `inspection_required`, `min_gap_days` and `exclusive` per trade.
+- **Milestones (optional):** `name`, `zone`, `date`.
+- **Crew rates (optional):** a daily rate per trade. Without it, no cost figure is reported.
 
 Schemas and an example payload are in `schemas/`.
 
@@ -228,6 +240,14 @@ npx tradestacker analyze --schedule schedule.json --rules zone-rules.json
 
 Optional flags: `--deliveries deliveries.json`, `--holidays holidays.json`, `--threshold 0.7`.
 
+## Generate a fresh sample project
+
+```bash
+npx tradestacker generate-sample --out ./my-sample --seed 42
+```
+
+The same seed always writes the same files. The output includes an answer key that lists the seeded conflicts, so you can check the agent against it.
+
 ## Run as an MCP server
 
 ```bash
@@ -255,6 +275,14 @@ This starts the server over stdio. To connect an MCP client such as Amber, add:
 | `analyze_schedule` | `schedule`, `zone_rules`, optional `delivery_items`, `holidays`, `confidence_threshold` | `run_id`, `findings[]`, `rejected[]`, `unmatched[]`, `summary` |
 | `explain_finding` | `run_id`, `finding_id` | `explanation`, `sources[]` |
 | `propose_reschedule` | `run_id`, `finding_id` | `proposal`, or `null` with a `reason` |
+| `propose_resolutions` | `run_id`, `finding_id` | Ranked `options[]` with cascade delay, turnover slip, affected parties and a new-conflict flag |
+| `simulate_move` | `run_id`, `work_order_id`, new `zone` or `start` | Findings resolved and created by the move. Nothing is saved. |
+| `data_health` | `run_id` | Counts and list of rejected, unmatched and incomplete records |
+| `draft_notifications` | `run_id`, `option_id` | One message draft per affected subcontractor. Never sent. |
+| `generate_lookahead` (optional) | `run_id`, `start` | Three-week look-ahead as Markdown and JSON, plus hotspot counts |
+| `extract_rules` (optional, needs a model) | `text` | Draft zone rules with the quoted source sentence for each. Analysis ignores them until a person confirms. |
+
+`analyze_schedule` also accepts optional `zone`, `trade`, `from` and `to` filters, plus `milestones` and `crew_rates`.
 
 Errors return `{ code, message, field? }` with codes `INVALID_ARGUMENT` and `NOT_FOUND`. Input and output JSON Schemas are in `schemas/`, with an example payload.
 
