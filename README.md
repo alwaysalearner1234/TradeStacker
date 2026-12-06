@@ -39,6 +39,38 @@ Equipment lead times vary by source and market, so treat them as ranges.
 - Three MCP tools with published JSON Schemas, so Amber can call it directly.
 - Every finding has sources, a confidence score and a human-review flag.
 
+## Existing solutions and gap analysis
+
+This comparison is based on public vendor and review pages. We have not tested these products, so a gap means the public description doesn't mention the feature.
+
+| Category | Examples | What they do | Links |
+|---|---|---|---|
+| Full CPM schedulers | Oracle Primavera P6, Microsoft Project, InEight | Build the critical path, show float, track against a baseline and update downstream dates | [Planera](https://www.planera.io/post/best-construction-scheduling-software), [Owner Builder Network](https://theownerbuildernetwork.co/construction-scheduling-software-for-large-projects/) |
+| Field and lean planners | Touchplan, Procore Scheduling | Pull planning and trade coordination in the field | [Construction Coverage](https://constructioncoverage.com/construction-scheduling-software) |
+| Conflict follow-up tools | Trade-coordination tools | Assign and track actions on cross-trade schedule conflicts | [ONES guide](https://ones.com/blog/what-are-the-best-software-tools-for-tracking-and-coordinating-construction-schedule-conflicts-across-trades-in-2026/) |
+| AI schedule optimizers | ALICE Technologies | Simulate scenarios, work with P6, generate delay recovery plans | [ALICE: delay cascade](https://blog.alicetechnologies.com/planners-guide-delays-industrial-construction-projects), [ALICE: recovery plan](https://blog.alicetechnologies.com/the-project-recovery-plan-conquer-construction-project-delays) |
+| Procurement agent | Kaya's Amber | Drafts RFPs, levels bids, tracks equipment, coordinates deliveries, flags schedule problems | [Kaya](https://usekaya.ai/), [Amber](https://usekaya.ai/products/amber) |
+| Similar hackathon entry | Material ETA Confidence Engine | Ranks risky material orders and simulates disruptions | [Devpost](https://devpost.com/software/material-eta-confidence-engine) |
+
+| Gap | TradeStacker approach |
+|---|---|
+| Physical zone sequence rules are usually not a rule set checked against the schedule | Per-zone dependency graphs built from structured zone rules |
+| Same-zone crew overlaps are often caught by people in coordination meetings | Automatic detection, with allowed-concurrency pairs |
+| Heavy tools are built for planners, not for another agent to call | MCP server with JSON Schemas and structured output |
+| Scenario optimizers can be hard to audit | Deterministic result, longest path shown, sources on every finding |
+| Delivery dates and schedule logic live in different systems | Optional delivery items checked against work order start dates |
+| AI output can be unexplained | Confidence score, human-review flag, no inferred rules for unknown records |
+| Cloud-only tools exclude owners with private data | Runs offline with no model required |
+
+### Where TradeStacker is weaker
+
+- It is a narrow specialist. It doesn't optimize schedules, simulate scenarios or manage resources like ALICE or P6.
+- It needs structured zone rules. It doesn't read drawings or free text.
+- It has no UI beyond JSON output and the CLI.
+- It is unproven on real project data, since the sample data is synthetic.
+
+TradeStacker is meant to sit next to P6, Procore or Amber as a checker they can call. It does not replace them.
+
 ## How it works
 
 1. **Validate.** Inputs are checked against JSON Schemas. A bad record is rejected with its source and field, and the rest still run.
