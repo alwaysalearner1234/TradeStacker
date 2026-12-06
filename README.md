@@ -14,6 +14,68 @@ TradeStacker is a specialist agent that Amber (or any MCP client) can call. It r
 
 Every finding has source references, a confidence score from 0 to 1, and a `human_review` flag. Low-confidence findings, records that match no rule, and conflicts with no safe fix are handed to a person instead of guessed at.
 
+## Why this matters
+
+These figures come from industry reports and summaries, linked below. Check the original studies before citing them.
+
+| Statistic | Source |
+|---|---|
+| About 57% of data center projects had a construction delay of three months or more in 2025 (JLL). | [nextmsc.com](https://www.nextmsc.com/industry-deep-dive/tariffs-vs-component-shortages) |
+| 76% of over 70,000 reviewed critical-path schedules finished later than baseline. | [ArchDesk](https://archdesk.com/blog/construction-delays-cost-overruns-2026) |
+| McKinsey: projects over $1 billion averaged about 80% cost overrun and about 50% schedule delay. | [OpenSpace](https://www.openspace.ai/blog/construction-project-delay-statistics/) |
+| Rework averages about 5% of cost, up to 12 to 15% on some projects (CII). 52% of rework traces to poor project data and miscommunication. | [InspectMind](https://www.inspectmind.ai/resources/articles/true-cost-construction-rework) |
+| Rework and conflict resolution cost the US industry an estimated $177 billion a year. | [BuildCheck](https://buildcheck.ai/insights-case-studies/construction-rework-statistics) |
+| Medium-voltage switchgear: about 12 to 16 weeks before the pandemic, 40 to 60 weeks or more by early 2026. | [Substack](https://bradfordstanleycfa.substack.com/p/the-physical-renaissance-d17) |
+| Medium-voltage switchgear lead times of 44 to 84 weeks, depending on market. | [Global Data Center Hub](https://www.globaldatacenterhub.com/p/procurement-strategy-equipment-epc) |
+| Power transformer lead times averaged 128 weeks (Wood Mackenzie, Q2 2025). | [CMiC](https://cmicglobal.com/resources/article/Why-Data-Centers-Break-Traditional-Construction-Forecasting) |
+
+Equipment lead times vary by source and market, so treat them as ranges.
+
+## What makes it different
+
+- The core runs no model: $0 per run, works offline, identical output for identical input.
+- Cascade impact is reported in working days with the subcontractors named, not only an overlap flag.
+- Each reschedule proposal is re-checked and returned only if it adds no new conflict.
+- Three MCP tools with published JSON Schemas, so Amber can call it directly.
+- Every finding has sources, a confidence score and a human-review flag.
+
+## How it works
+
+1. **Validate.** Inputs are checked against JSON Schemas. A bad record is rejected with its source and field, and the rest still run.
+2. **Build graphs.** Zone rules become one dependency graph per zone. A cycle in the rules is reported and that zone is skipped. Records with an unknown zone or trade are flagged and never given an inferred rule.
+3. **Detect.** The agent finds prerequisite violations, missing prerequisites, same-zone crew overlaps (window edges count as overlapping) and late deliveries.
+4. **Cascade.** For each conflict, it walks the downstream graph and reports the longest-path slip in working days, the affected parties and the path.
+5. **Propose.** It finds the earliest safe window, shifts downstream work, keeps each duration in working days, and re-checks the result. If no conflict-free option exists, it returns no proposal and a reason.
+6. **Score and explain.** Confidence starts at 1.0 and drops for missing or defaulted fields and unmatched records. Anything below the threshold (default 0.7) is flagged for a person.
+7. **Record.** The run is saved and each call is logged.
+
+## Input formats
+
+- **Schedule:** work orders with `id`, `trade`, `zone`, `start`, `end` (`YYYY-MM-DD`), `status` (`Planned`, `InProgress` or `Done`) and optional `subcontractor`.
+- **Zone rules:** per zone, a trade sequence where each trade lists the trades it `requires`, plus optional `concurrent_allowed` trade pairs.
+- **Delivery items (optional):** `id`, `expected_delivery`, `work_order_id`.
+- **Holidays (optional):** a list of dates excluded from working-day counts.
+
+Schemas and an example payload are in `schemas/`.
+
+## Severity
+
+Severity follows the cascade delay: 0 to 1 working days is `low`, 2 to 5 is `medium`, and above 5 is `high`.
+
+## Testing
+
+```bash
+npm test
+```
+
+- Property-based tests (`fast-check`, at least 100 runs each) check the engine against simple brute-force reference models. They cover violations, overlaps, cascade delay, safe proposals, determinism, no invented names, schema conformance, persistence and the audit log.
+- Unit and integration tests cover the MCP tools, restart recovery, the no-model path and edge cases.
+- A benchmark checks that 500 work orders analyze in under 5 seconds.
+
+## Sources for the statistics
+
+Links are in the "Why this matters" table above. All figures are from secondary summaries of industry research.
+
 > The original Atlassian Forge version (Jira, Confluence, Rovo) is kept in `forge-app/` for reference. The Kaya agent does not depend on it.
 
 ## Requirements
