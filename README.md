@@ -2,7 +2,7 @@
 
 **Schedule and delivery risk specialist for construction. Stop crew collisions before they happen.**
 
-Kaya AI Grand Challenge, Track 03 (Vertical Agents).
+Kaya AI Grand Challenge, Track 03 (Vertical Agents). Repository: https://github.com/alwaysalearner1234/TradeStacker
 
 TradeStacker is a specialist agent that Amber (or any MCP client) can call. It reads a site schedule and per-zone trade sequence rules, then reports:
 
@@ -72,6 +72,26 @@ This comparison is based on public vendor and review pages. We have not tested t
 | Unproven on real project data. The sample data is synthetic. | Property-based tests check the engine against brute-force reference models on generated inputs. Accuracy is measured against a hand-written answer key. Nothing is hard-coded to the sample data. | Run it on an anonymized real schedule with a project partner and publish the results. |
 
 TradeStacker is meant to sit next to P6, Procore or Amber as a checker they can call. It does not replace them.
+
+## Projected performance (targets, not yet measured)
+
+These are design targets and estimates. They are not benchmark results. They will be replaced with measured values after the benchmark and answer-key evaluation run.
+
+| Metric | Projected value | Basis |
+|---|---|---|
+| Analysis time, 500 work orders | Under 5 seconds on a standard laptop (expected well under 1 second) | Spec requirement 11.3. The core is graph traversal with no model or network calls. |
+| Cost per run | $0 for the core. Optional explanation model: [tokens x model price]. | The core makes no model calls. |
+| Conflict detection precision and recall on the sample data | Target of 95% or higher on both | Detection follows explicit rules, so errors should come from input edge cases such as date boundaries and missing fields. |
+| Reproducibility | Same input gives the same output | Design goal, checked by a property test. |
+| Invented names in output | 0 | Design goal, checked by a property test. |
+| Manual baseline | Estimate: a person checking a 100-work-order schedule against zone rules by hand takes tens of minutes. The agent should take seconds. | Assumption. Measure by timing one person on the same sample. |
+
+### How these will be measured
+
+1. Write an answer key by hand for the sample data before running the agent, then compute precision and recall.
+2. Run the 500-work-order benchmark several times and report the median with the hardware used.
+3. Time one person on the same sample with no tool.
+4. Report the property test count and pass rate.
 
 ## How it works
 
