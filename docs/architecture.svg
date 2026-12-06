@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="640" fill="#ffffff"/>
+  <text x="500" y="36" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">TradeStacker architecture</text>
+
+  <!-- Inputs -->
+  <rect x="30" y="80" width="220" height="200" rx="10" fill="#f1f5f9" stroke="#64748b"/>
+  <text x="140" y="106" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Inputs</text>
+  <text x="50" y="140" font-size="13" fill="#1e293b">Schedule (JSON)</text>
+  <text x="50" y="172" font-size="13" fill="#1e293b">Zone rules (JSON)</text>
+  <text x="50" y="204" font-size="13" fill="#1e293b">Delivery items (optional)</text>
+  <text x="50" y="236" font-size="13" fill="#1e293b">Holidays (optional)</text>
+  <line x1="250" y1="180" x2="298" y2="180" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+
+  <!-- Interfaces -->
+  <rect x="30" y="320" width="220" height="60" rx="10" fill="#e0f2fe" stroke="#0284c7"/>
+  <text x="140" y="344" text-anchor="middle" font-size="13" font-weight="700" fill="#0c4a6e">MCP server</text>
+  <text x="140" y="364" text-anchor="middle" font-size="9.5" fill="#0c4a6e">analyze_schedule, explain_finding, propose_reschedule</text>
+  <rect x="30" y="400" width="220" height="44" rx="10" fill="#e0f2fe" stroke="#0284c7"/>
+  <text x="140" y="427" text-anchor="middle" font-size="13" font-weight="700" fill="#0c4a6e">CLI</text>
+  <line x1="250" y1="350" x2="298" y2="310" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="250" y1="422" x2="298" y2="320" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+
+  <!-- Engine -->
+  <rect x="300" y="70" width="650" height="280" rx="12" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <text x="625" y="96" text-anchor="middle" font-size="15" font-weight="700" fill="#134e4a">TradeStacker engine (deterministic, no model needed)</text>
+
+  <rect x="320" y="120" width="130" height="70" rx="8" fill="#ccfbf1" stroke="#0d9488"/>
+  <text x="385" y="150" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a">1. Validator</text>
+  <text x="385" y="170" text-anchor="middle" font-size="11" fill="#134e4a">JSON Schemas</text>
+
+  <rect x="470" y="120" width="130" height="70" rx="8" fill="#ccfbf1" stroke="#0d9488"/>
+  <text x="535" y="150" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a">2. Zone graphs</text>
+  <text x="535" y="170" text-anchor="middle" font-size="11" fill="#134e4a">one DAG per zone</text>
+
+  <rect x="620" y="120" width="130" height="70" rx="8" fill="#ccfbf1" stroke="#0d9488"/>
+  <text x="685" y="150" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a">3. Detector</text>
+  <text x="685" y="170" text-anchor="middle" font-size="11" fill="#134e4a">violations, overlaps</text>
+
+  <rect x="770" y="120" width="150" height="70" rx="8" fill="#ccfbf1" stroke="#0d9488"/>
+  <text x="845" y="150" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a">4. Cascade</text>
+  <text x="845" y="170" text-anchor="middle" font-size="11" fill="#134e4a">working-day slip</text>
+
+  <rect x="770" y="250" width="150" height="70" rx="8" fill="#ccfbf1" stroke="#0d9488"/>
+  <text x="845" y="280" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a">5. Rescheduler</text>
+  <text x="845" y="300" text-anchor="middle" font-size="11" fill="#134e4a">safe window, re-checked</text>
+
+  <rect x="620" y="250" width="130" height="70" rx="8" fill="#ccfbf1" stroke="#0d9488"/>
+  <text x="685" y="280" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a">6. Confidence</text>
+  <text x="685" y="300" text-anchor="middle" font-size="11" fill="#134e4a">score + review flag</text>
+
+  <rect x="470" y="250" width="130" height="70" rx="8" fill="#ccfbf1" stroke="#0d9488"/>
+  <text x="535" y="280" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a">7. Explainer</text>
+  <text x="535" y="300" text-anchor="middle" font-size="11" fill="#134e4a">template or optional LLM</text>
+
+  <line x1="450" y1="155" x2="468" y2="155" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="600" y1="155" x2="618" y2="155" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="750" y1="155" x2="768" y2="155" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="845" y1="190" x2="845" y2="248" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="770" y1="285" x2="752" y2="285" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="620" y1="285" x2="602" y2="285" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+
+  <!-- Output -->
+  <line x1="535" y1="320" x2="535" y2="398" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="400" y="400" width="270" height="70" rx="10" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+  <text x="535" y="428" text-anchor="middle" font-size="14" font-weight="700" fill="#713f12">Findings (structured JSON)</text>
+  <text x="535" y="450" text-anchor="middle" font-size="12" fill="#713f12">sources, confidence, human-review flag</text>
+
+  <rect x="740" y="390" width="210" height="44" rx="10" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="845" y="417" text-anchor="middle" font-size="13" font-weight="700" fill="#4c1d95">Amber / MCP client</text>
+  <rect x="740" y="450" width="210" height="44" rx="10" fill="#fee2e2" stroke="#dc2626"/>
+  <text x="845" y="477" text-anchor="middle" font-size="13" font-weight="700" fill="#7f1d1d">Person approves any change</text>
+  <line x1="670" y1="425" x2="738" y2="412" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="670" y1="450" x2="738" y2="470" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+
+  <!-- State -->
+  <rect x="400" y="540" width="130" height="50" rx="10" fill="#f1f5f9" stroke="#64748b"/>
+  <text x="465" y="570" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Run store</text>
+  <rect x="550" y="540" width="130" height="50" rx="10" fill="#f1f5f9" stroke="#64748b"/>
+  <text x="615" y="570" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Audit log</text>
+  <line x1="480" y1="470" x2="465" y2="538" stroke="#334155" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a)"/>
+  <line x1="590" y1="470" x2="615" y2="538" stroke="#334155" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a)"/>
+  <text x="700" y="570" font-size="11" fill="#475569">saves runs, logs every tool call (append-only)</text>
+</svg>
