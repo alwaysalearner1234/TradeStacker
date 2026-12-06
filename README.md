@@ -2,7 +2,7 @@
 
 **Schedule and delivery risk specialist for construction. Stop crew collisions before they happen.**
 
-Kaya AI Grand Challenge, Track 03 (Vertical Agents)
+Kaya AI Grand Challenge, Track 03 (Vertical Agents). Repository: https://github.com/alwaysalearner1234/TradeStacker
 
 TradeStacker is a specialist agent that Amber (or any MCP client) can call. It reads a site schedule and per-zone trade sequence rules, then reports:
 
@@ -62,12 +62,14 @@ This comparison is based on public vendor and review pages. We have not tested t
 | AI output can be unexplained | Confidence score, human-review flag, no inferred rules for unknown records |
 | Cloud-only tools exclude owners with private data | Runs offline with no model required |
 
-### Where TradeStacker is weaker
+### Limits and how we address them
 
-- It is a narrow specialist. It doesn't optimize schedules, simulate scenarios or manage resources like ALICE or P6.
-- It needs structured zone rules. It doesn't read drawings or free text.
-- It has no UI beyond JSON output and the CLI.
-- It is unproven on real project data, since the sample data is synthetic.
+| Limit | How we address it | Next step |
+|---|---|---|
+| Narrow scope. It doesn't optimize schedules, simulate scenarios or manage resources like ALICE or P6. | The narrow scope is deliberate. It does one job a specialist can be checked on: find the conflict, size the cascade, propose the earliest safe fix and verify it adds no new conflict. It is designed to sit next to a scheduler, not replace one. | Accept outputs from other specialists, such as lead-time predictions, through the shared schema. |
+| It needs structured zone rules and can't read drawings or free text. | Rules are a small, documented JSON format with schemas and an example. Bad records are rejected with the exact field, and unknown zones or trades are flagged for a person, never guessed. | Extract zone sequences from specs and drawings, with a person confirming every extracted rule before use. |
+| No interface beyond JSON and the CLI. | The MCP server is the interface. Amber or any MCP client calls the tools and shows the results. The CLI covers direct use. | A small read-only viewer for findings and proposals. |
+| Unproven on real project data. The sample data is synthetic. | Property-based tests check the engine against brute-force reference models on generated inputs. Accuracy is measured against a hand-written answer key. Nothing is hard-coded to the sample data. | Run it on an anonymized real schedule with a project partner and publish the results. |
 
 TradeStacker is meant to sit next to P6, Procore or Amber as a checker they can call. It does not replace them.
 
