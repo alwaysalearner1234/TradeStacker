@@ -93,6 +93,66 @@ These are design targets and estimates. They are not benchmark results. They wil
 3. Time one person on the same sample with no tool.
 4. Report the property test count and pass rate.
 
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Inputs
+    S[Schedule JSON]
+    R[Zone rules JSON]
+    D[Delivery items, optional]
+    H[Holidays, optional]
+  end
+
+  subgraph Engine[TradeStacker engine]
+    V[Validator and schemas]
+    G[Zone dependency graphs]
+    C[Conflict detector]
+    X[Cascade calculator]
+    P[Reschedule planner]
+    F[Confidence scorer]
+    E[Explainer: template or optional model]
+  end
+
+  subgraph Interfaces
+    M[MCP server: analyze_schedule, explain_finding, propose_reschedule]
+    L[CLI]
+  end
+
+  subgraph State
+    RS[(Run store)]
+    AL[(Audit log)]
+  end
+
+  S --> V
+  R --> V
+  D --> V
+  H --> V
+  V --> G --> C --> X --> P --> F --> E
+  M --> V
+  L --> V
+  E --> RS
+  M --> AL
+  L --> AL
+  E --> O[Findings: sources, confidence, human-review flag]
+  O --> A[Amber or other MCP client]
+  O --> PH[Person approves any change]
+```
+
+| Component | Role |
+|---|---|
+| Validator | Checks inputs against JSON Schemas. Rejects bad records with their source and field, and continues with the rest. |
+| Zone dependency graphs | One graph per zone from the zone rules. Reports cycles. Flags unknown zones and trades. |
+| Conflict detector | Finds prerequisite violations, missing prerequisites, same-zone overlaps and late deliveries. |
+| Cascade calculator | Computes the longest-path slip in working days and lists affected parties. |
+| Reschedule planner | Finds the earliest safe window, shifts downstream work and re-checks for new conflicts. Never writes to outside systems. |
+| Confidence scorer | Scores each finding from 0 to 1 and sets the human-review flag below the threshold. |
+| Explainer | Writes the explanation from computed fields. Uses a template, or an optional model that cannot change a finding. |
+| Run store and audit log | Saves each run so later calls work after a restart. Logs every tool call in an append-only file. |
+| MCP server and CLI | Two interfaces over the same engine, producing the same JSON. |
+
+The core is pure functions with no model or network calls. Storage and logging are separate, so the engine can be tested with generated data.
+
 ## How it works
 
 1. **Validate.** Inputs are checked against JSON Schemas. A bad record is rejected with its source and field, and the rest still run.
